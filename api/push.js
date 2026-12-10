@@ -1,7 +1,32 @@
 // دالة Vercel: إشعارات Web Push بدون أي مكتبات خارجية
 import crypto from 'node:crypto';
 
-const SB_URL = process.env.SUPABASE_URL || 'https://ybjqdffuvevsazkqolvf.supabase.co';
+const REF = 'ybjqdffuvevsazkqolvf';
+const SB_URL = `https://${REF}.supabase.co`; // نفس مشروع index.html
+// المفتاح بعد إزالة المسافات والأسطر وعلامات التنصيص التي تلتصق عند اللصق
+const serviceKey = () => String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').replace(/[\s"']/g, '');
+
+// هل المفتاح المضاف هو المفتاح الصحيح؟
+function keyProblem(key) {
+  if (key.startsWith('sb_publishable_')) return 'وضعت المفتاح العام (publishable)، المطلوب المفتاح السري secret';
+  if (key.startsWith('sb_secret_')) return null;
+  try {
+    const p = JSON.parse(Buffer.from(key.split('.')[1], 'base64url'));
+    if (p.role !== 'service_role') return `وضعت مفتاح ${p.role}، المطلوب service_role`;
+    if (p.ref && p.ref !== REF) return 'مفتاح service_role يخص مشروع Supabase آخر';
+    return null;
+  } catch (e) { return 'قيمة SUPABASE_SERVICE_ROLE_KEY ليست مفتاحاً صالحاً'; }
+}
+
+// سبب مفهوم للخطأ دون كشف أي مفتاح
+function reason(e) {
+  const m = String(e?.message || e);
+  const table = m.match(/permission denied for (?:table|relation) (\w+)/);
+  if (table) return `لا توجد صلاحية قراءة للجدول ${table[1]}: نفّذ ملف supabase_grants.sql`;
+  if (/^db 401/.test(m)) return 'Supabase رفض المفتاح (401): انسخ مفتاح service_role من جديد';
+  if (/PGRST205|42P01/.test(m)) return 'جدول الإشعارات غير موجود: نفّذ supabase_final.sql';
+  return m.startsWith('db ') ? m.slice(0, 160) : 'خطأ في الخادم: ' + (e?.name || 'Error');
+}
 const b64 = b => Buffer.from(b).toString('base64url');
 const un = s => Buffer.from(String(s).trim(), 'base64url');
 const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
@@ -34,7 +59,7 @@ export function vapid(endpoint) {
 }
 
 async function db(path, options = {}) {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const key = serviceKey();
   const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: 'return=representation' };
   if (key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + key;
   const r = await fetch(SB_URL + '/rest/v1/' + path, { ...options, headers });
@@ -57,8 +82,12 @@ const last8 = v => String(v || '').replace(/\D/g, '').slice(-8);
 async function check() {
   const names = ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT', 'SUPABASE_SERVICE_ROLE_KEY'];
   const out = Object.fromEntries(names.map(n => [n, !!process.env[n]]));
-  try { const [s] = await db('store_settings?id=eq.1&select=push_enabled'); out.database = true; out.push_enabled = !!s?.push_enabled;
-    out.devices = (await db('wd_push_subs?select=id')).length; } catch (e) { out.database = false; }
+  const problem = serviceKey() ? keyProblem(serviceKey()) : 'SUPABASE_SERVICE_ROLE_KEY غير موجود';
+  if (problem) out.problem = problem;
+  try { const [s] = await db('store_settings?id=eq.1&select=push_enabled'); out.push_enabled = !!s?.push_enabled;
+    out.devices = (await db('wd_push_subs?select=id')).length;
+    for (const t of ['profiles', 'user_permissions', 'orders', 'products']) await db(t + '?select=*&limit=1');
+    out.database = true; } catch (e) { console.error(e); out.database = false; out.problem ||= reason(e); }
   try { vapid('https://example.com'); out.vapid_keys_valid = true; } catch (e) { out.vapid_keys_valid = false; }
   return out;
 }
@@ -86,6 +115,8 @@ export default async function handler(req, res) {
   if (req.method === 'GET') return res.status(200).json({ key: ready ? process.env.VAPID_PUBLIC_KEY.trim() : null });
   if (req.method !== 'POST') return res.status(405).end();
   if (!ready || !process.env.SUPABASE_SERVICE_ROLE_KEY) return res.status(500).json({ error: 'متغيرات البيئة ناقصة' });
+  const problem = keyProblem(serviceKey());
+  if (problem) return res.status(500).json({ error: problem });
   try {
     const d = typeof req.body === 'string' ? JSON.parse(req.body) : req.body || {};
     const [settings] = await db('store_settings?id=eq.1&select=push_enabled,store_name');
@@ -120,6 +151,6 @@ export default async function handler(req, res) {
     return res.status(200).json({ sent: done.length - failed.length, ...(failed.length ? { error: failed[0].reason.message } : {}) });
   } catch (e) {
     console.error(e);
-    return res.status(500).json({ error: 'push failed' });
+    return res.status(500).json({ error: reason(e) });
   }
 }
