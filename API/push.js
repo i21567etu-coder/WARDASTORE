@@ -84,14 +84,14 @@ export default async function handler(req, res) {
         { ...stamp, body: JSON.stringify({ push_new_at: new Date().toISOString() }) });
       if (o) {
         subs = await staffSubs(o);
-        message = { title: `طلب دفع مباشر جديد #${o.order_no}`, body: `${o.customer_name} — ${o.total_amount} MRU`, tag: 'new-' + o.order_no };
+        message = { title: `طلب دفع مباشر جديد ${o.inv_no || '#' + o.order_no}`, body: `${o.customer_name} — ${o.total_amount} MRU`, tag: 'new-' + o.order_no };
       }
     } else if (d.event === 'approved' && /^[\w-]+$/.test(String(d.order_id))) {
       const [o] = await db(`orders?id=eq.${d.order_id}&status=eq.${encodeURIComponent('تم التحقق')}&push_ok_at=is.null`,
         { ...stamp, body: JSON.stringify({ push_ok_at: new Date().toISOString() }) });
       if (o) {
         subs = await db('wd_push_subs?order_no=eq.' + o.order_no + '&select=*');
-        message = { title: `تم قبول طلبك #${o.order_no} ✅`, body: `${settings.store_name}: تم التحقق من الدفع.`, tag: 'ok-' + o.order_no };
+        message = { title: `تم قبول طلبك ${o.inv_no || '#' + o.order_no} ✅`, body: `${settings.store_name}: تم التحقق من الدفع.`, tag: 'ok-' + o.order_no };
       }
     }
     await Promise.allSettled(subs.map(s => send(s, message)));
