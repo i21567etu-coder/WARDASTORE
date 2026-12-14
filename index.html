@@ -162,6 +162,12 @@ header.h{backdrop-filter:none;background:var(--card)}
 .ann .tk{-webkit-mask-image:none;mask-image:none}.ann .tt{will-change:auto}
 main>.sec:not(#prodsec),footer{content-visibility:auto;contain-intrinsic-size:auto 480px}
 .card,.tile{contain:layout paint}
+.sl{position:relative}
+.hp{position:absolute;top:18px;inset-inline-start:7%;display:flex;gap:8px}
+.hp button{position:relative;width:72px;height:72px;border-radius:14px;overflow:hidden;border:2px solid #fff;box-shadow:0 6px 16px -6px #0009;background:#fff3;padding:0}
+.hp img{width:100%;height:100%;object-fit:cover}
+.hp b{position:absolute;inset-inline:0;bottom:0;background:#000a;color:#fff;font-size:10px;line-height:16px;text-align:center;direction:ltr}
+@media(min-width:700px){.hp{gap:12px}.hp button{width:110px;height:110px}.hp b{font-size:12px;line-height:20px}}
 </style>
 </head>
 <body>
@@ -309,12 +315,26 @@ function draw(){const q=S.q.trim().toLowerCase();let l=S.p.filter(p=>(S.cat=='ا
  <div class="im" onclick="openP('${p.id}')">${img(p)}</div><div class="bd"><h3 onclick="openP('${p.id}')">${esc(p.name)}</h3><div class="pr">${fmt(price(p))}${d?`<s>${fmt(p.price)}</s>`:''}</div>
  ${isPre(p)?`<span class="st">${ic('box')} حجز مسبق</span>`:''}<button class="btn s" ${out?'disabled':''} onclick="add('${p.id}')">${out?'نفدت الكمية':isPre(p)?'احجز الآن':'أضف إلى السلة'}</button></div></article>`}).join('')||'<p class="mut" style="grid-column:1/-1;text-align:center;padding:30px">لا توجد منتجات مطابقة.</p>';
  $('fc').textContent=S.fav.length;$('cc').textContent=S.cart.reduce((a,i)=>a+i.qty,0)}
-let hi=0,ht;function hero(){const sl=[[desc('tag'),'ديكور يجمّل بيتك','قطع ديكور ومنتجات متنوعة بأسعار مميزة.','linear-gradient(120deg,#5a3d2b,#b8895a)','الكل'],['الموضة والأزياء','أناقة مع '+S.set.store_name,'تشكيلة عصرية تجمع بين الأصالة والحداثة بجودة عالية.','linear-gradient(120deg,#8e2857,#d66a9c)','الكل'],['العطور','سحر العطور الفاخرة','عطور بثبات عالٍ وجاذبية تدوم طويلاً.','linear-gradient(120deg,#3b1d4a,#8b4aa8)','العطور'],['التقنية','إلكترونيات ذكية','أحدث الأجهزة والملحقات بأسعار مميزة.','linear-gradient(120deg,#12385a,#2d8fc4)','الإلكترونيات'],['عروض حصرية','خصومات وأكواد تخفيض','استخدم رمز التخفيض عند إتمام الشراء.','linear-gradient(120deg,#7a5a10,#c9a24b)','الكل']];
- $('hero').innerHTML=sl.map((s,i)=>`<div class="sl ${i?'':'on'}" style="background:${s[3]}"><small>${esc(s[0])}</small><h2>${esc(s[1])}</h2><p>${s[2]}</p><button class="btn" onclick="setCat('${s[4]}');$('prodsec').scrollIntoView()">تسوق الآن</button></div>`).join('')+'<div class="dots">'+sl.map((_,i)=>`<i class="${i?'':'on'}" onclick="go(${i})"></i>`).join('')+'</div>';
- const pics=S.p.filter(p=>p.media_type!='video'&&p.media_url);document.querySelectorAll('#hero .sl').forEach((e,i)=>{{if(!pics[i])return;const bg=`linear-gradient(0deg,rgba(28,8,18,.88),rgba(28,8,18,.18)),url("${encodeURI(decodeURI(pics[i].media_url))}") center/cover`;if(i==0)e.style.background=bg;else e.dataset.bg=bg}});
- clearInterval(ht);ht=setInterval(()=>go((hi+1)%sl.length),5000)}
-function heroBg(k){const e=document.querySelectorAll('#hero .sl')[k];if(e&&e.dataset.bg){e.style.background=e.dataset.bg;delete e.dataset.bg}}
-function go(i){hi=i;heroBg(i);heroBg((i+1)%5);document.querySelectorAll('.sl').forEach((e,k)=>e.classList.toggle('on',k==i));document.querySelectorAll('.dots i').forEach((e,k)=>e.classList.toggle('on',k==i))}
+let hi=0,ht;
+const safeU=u=>String(u).replace(/["\\\n\r]/g,c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0'));
+function hero(){const st=S.set.store_name,P=S.p.filter(p=>p.media_type!='video'&&p.media_url),by=rx=>P.filter(p=>rx.test(p.category||'')),
+ top=l=>{const m={};l.forEach(p=>{const c=p.category||'أخرى';m[c]=(m[c]||0)+1});return Object.keys(m).sort((a,b)=>m[b]-m[a])[0]||'الكل'},
+ disc=P.filter(p=>p.discount_percentage>0).sort((a,b)=>b.discount_percentage-a.discount_percentage);
+ /* كل شريحة تعرض فقط منتجات تطابق موضوعها */
+ const defs=[[desc('tag'),'ديكور يجمّل بيتك','قطع ديكور ومنتجات متنوعة بأسعار مميزة.','linear-gradient(120deg,#5a3d2b,#b8895a)',by(/ديكور|المنزل|الأثاث|المطبخ|الأجهزة المنزلية/),1],
+ ['جديدنا','وصل حديثاً إلى المتجر','أحدث المنتجات التي وصلت إلى المتجر.','linear-gradient(120deg,#8e2857,#d66a9c)',P.slice(0,6),0],
+ ['الموضة والأزياء','أناقة مع '+st,'تشكيلة عصرية تجمع بين الأصالة والحداثة بجودة عالية.','linear-gradient(120deg,#6b2147,#c25c8b)',by(/ملابس|أزياء|الملاحف|الدراعات|أحذية|حقائب|المجوهرات|الساعات|الإكسسوارات$/),1],
+ ['العطور','سحر العطور الفاخرة','عطور بثبات عالٍ وجاذبية تدوم طويلاً.','linear-gradient(120deg,#3b1d4a,#8b4aa8)',by(/عطور|بخور|عود|تجميل|حناء|العناية/),1],
+ ['التقنية','إلكترونيات ذكية','أحدث الأجهزة والملحقات بأسعار مميزة.','linear-gradient(120deg,#12385a,#2d8fc4)',by(/إلكترون|الكترون|هواتف|حواسيب|سماعات|تقنية|شمسية/),1],
+ ['عروض حصرية','خصومات وأكواد تخفيض','استخدم رمز التخفيض عند إتمام الشراء.','linear-gradient(120deg,#7a5a10,#c9a24b)',disc.slice(0,6),0,1]];
+ const sl=defs.filter(d=>d[4].length||d[6]||!P.length);
+ $('hero').innerHTML=sl.map((d,i)=>{const l=d[4].slice(0,3),m=l[0],cat=d[5]?top(d[4]):'الكل',bg=m?`linear-gradient(0deg,rgba(28,8,18,.9),rgba(28,8,18,.2)),url("${safeU(m.media_url)}") center/cover`:d[3];
+  return`<div class="sl ${i?'':'on'}" style="background:${d[3]}" ${m?`data-bg='${bg.replace(/'/g,'%27')}'`:''}><small>${esc(d[0])}</small><h2>${esc(d[1])}</h2><p>${d[2]}</p>
+  ${l.length?`<div class="hp">${l.map(p=>`<button onclick="openP('${p.id}')" aria-label="${esc(p.name)}"><img data-src="${esc(p.media_url)}" alt="${esc(p.name)}" width="72" height="72"><b>${fmt(price(p))}</b></button>`).join('')}</div>`:''}
+  <button class="btn" onclick="setCat('${esc(cat).replace(/'/g,"\\'")}')">تسوق الآن</button></div>`}).join('')+'<div class="dots">'+sl.map((_,i)=>`<i class="${i?'':'on'}" onclick="go(${i})"></i>`).join('')+'</div>';
+ hi=0;clearInterval(ht);if(sl.length>1)ht=setInterval(()=>go((hi+1)%sl.length),5000);heroBg(0);heroBg(1)}
+function heroBg(k){const e=document.querySelectorAll('#hero .sl')[k];if(!e)return;if(e.dataset.bg){e.style.background=e.dataset.bg.replace(/%27/g,"'");delete e.dataset.bg}e.querySelectorAll('img[data-src]').forEach(m=>{m.src=m.dataset.src;m.removeAttribute('data-src')})}
+function go(i){hi=i;const n=document.querySelectorAll('#hero .sl').length||1;heroBg(i);heroBg((i+1)%n);document.querySelectorAll('.sl').forEach((e,k)=>e.classList.toggle('on',k==i));document.querySelectorAll('.dots i').forEach((e,k)=>e.classList.toggle('on',k==i))}
 function fav(id){S.fav=S.fav.includes(id)?S.fav.filter(x=>x!=id):[...S.fav,id];saveF();draw()}
 function openFav(){const l=S.p.filter(p=>S.fav.includes(p.id));modal(`<h2>${ic('heart')} المفضلة</h2>${l.map(p=>`<div class="ci"><img src="${esc(p.media_url)}" alt=""><div style="flex:1"><b>${esc(p.name)}</b><div class="pr">${fmt(price(p))}</div></div><button class="btn s" onclick="closeM();openP('${p.id}')">عرض</button></div>`).join('')||'<p class="mut mt">المفضلة فارغة</p>'}`)}
 
@@ -579,7 +599,7 @@ const FR={
 "ابحث عن منتج أو قسم...":"Rechercher un produit ou une catégorie...","بحث":"Recherche","المفضلة":"Favoris","السلة":"Panier","الأقسام":"Catégories","العروض":"Offres","إغلاق":"Fermer","مفضلة":"Favori","تواصل عبر واتساب":"Contacter via WhatsApp",
 "تبديل الوضع الداكن":"Basculer le mode sombre","الترجمة إلى الفرنسية":"Traduire en français","التبديل إلى العربية":"Passer en arabe",
 "Warda Store — تسوّق أحدث المنتجات بأفضل الأسعار في موريتانيا":"Warda Store — Achetez les derniers produits aux meilleurs prix en Mauritanie",
-"أقسام المتجر":"Catégories de la boutique","أقسام أخرى":"Autres catégories","الأفضل صورة عريضة وواضحة بدقة عالية، مثل 1200×400 بكسل، فتظهر كاملة دون قص.":"Idéalement une image large et nette, ex. 1200×400 px, affichée entière sans recadrage.","منتجات تجريبية":"Produits de démonstration","إضافة المنتجات التجريبية":"Ajouter les produits de démonstration","حذف المنتجات التجريبية فقط":"Supprimer uniquement les produits de démonstration","الترتيب":"Trier par","الأحدث":"Plus récents","السعر: من الأقل":"Prix croissant","السعر: من الأعلى":"Prix décroissant","الأعلى خصماً":"Meilleures remises","الرئيسية":"Accueil","اختر القسم الذي يناسبك":"Choisissez la catégorie qui vous convient","ستظهر الأقسام عند إضافة المنتجات.":"Les catégories apparaîtront dès l’ajout de produits.",
+"أقسام المتجر":"Catégories de la boutique","أقسام أخرى":"Autres catégories","جديدنا":"Nouveautés","وصل حديثاً إلى المتجر":"Nouvellement arrivé en boutique","أحدث المنتجات التي وصلت إلى المتجر.":"Les derniers produits arrivés en boutique.","الأفضل صورة عريضة وواضحة بدقة عالية، مثل 1200×400 بكسل، فتظهر كاملة دون قص.":"Idéalement une image large et nette, ex. 1200×400 px, affichée entière sans recadrage.","منتجات تجريبية":"Produits de démonstration","إضافة المنتجات التجريبية":"Ajouter les produits de démonstration","حذف المنتجات التجريبية فقط":"Supprimer uniquement les produits de démonstration","الترتيب":"Trier par","الأحدث":"Plus récents","السعر: من الأقل":"Prix croissant","السعر: من الأعلى":"Prix décroissant","الأعلى خصماً":"Meilleures remises","الرئيسية":"Accueil","اختر القسم الذي يناسبك":"Choisissez la catégorie qui vous convient","ستظهر الأقسام عند إضافة المنتجات.":"Les catégories apparaîtront dès l’ajout de produits.",
 "منتجاتنا المميزة":"Nos produits phares","عرض المزيد من المنتجات":"Voir plus de produits","لا توجد منتجات مطابقة.":"Aucun produit correspondant.",
 "لماذا تختار متجرنا؟":"Pourquoi choisir notre boutique ?","نقدم لك أفضل تجربة تسوق":"Nous vous offrons la meilleure expérience d’achat",
 "الشحن السريع":"Livraison rapide","توصيل سريع داخل المدينة أو استلام من المتجر.":"Livraison rapide en ville ou retrait en boutique.",
